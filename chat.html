@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh" data-lang="zh" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ReadyPlayer · chat</title>
+<link rel="icon" type="image/png" sizes="32x32" href="https://readyplayer.network/assets/favicon-32.png">
+<style>
+  :root{--bg:#121009;--txt:#f5f0e4;--body:#d4ccbb;--line:#352f26;--acc:#f5f0e4;--on-acc:#16130e;color-scheme:dark}
+  html[data-theme="light"]{--bg:#faf7ef;--txt:#16130e;--body:#3d382d;--line:#e2d9c3;--acc:#16130e;--on-acc:#faf7ef;color-scheme:light}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+  body{display:flex;flex-direction:column}
+  #status{padding:28px 22px;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+  #status[hidden]{display:none}
+  #status p{margin:0;color:var(--body);font-size:15px}
+  .btn{display:inline-block;background:var(--acc);color:var(--on-acc);border:1px solid var(--acc);border-radius:10px;
+    padding:9px 16px;font:inherit;font-size:15px;font-weight:700;text-decoration:none;cursor:pointer}
+  .btn.line{background:transparent;color:var(--txt);border-color:var(--line)}
+  #chat{flex:1;min-height:0}
+  #chat iframe{display:block;width:100%;height:100%;border:0}
+</style>
+</head>
+<body>
+<div id="status" role="status"></div>
+<div id="chat"></div>
+<script src="assets/config.js?v=20261124"></script>
+<script type="module" src="assets/chat-embed.js?v=20261215"></script>
+</body>
+</html>
