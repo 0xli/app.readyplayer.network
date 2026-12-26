@@ -1,0 +1,123 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+html,body,#root{margin:0;height:100%;background:#0b0b0f}
+html[data-theme="light"],html[data-theme="light"] body,html[data-theme="light"] #root{background:#f5f6fa}
+.dk-md a,a{color:#79b8ff;text-decoration:underline;text-underline-offset:2px}
+.dk-md a:hover,a:hover{color:#a5d6ff}
+html[data-theme="light"] .dk-md a,html[data-theme="light"] a{color:#0969da}
+html[data-theme="light"] .dk-md a:hover,html[data-theme="light"] a:hover{color:#0550ae}
+</style>
+<script>
+try {
+  var tw = JSON.parse(localStorage.getItem("decentlan.tweaks") || "{}");
+  var th = tw.theme === "light" || tw.theme === "dark" ? tw.theme : (localStorage.getItem("rp-theme") === "light" ? "light" : "dark");
+  document.documentElement.setAttribute("data-theme", th);
+} catch (e) {}
+</script>
+</head>
+<body>
+<div id="root"></div>
+<script>
+(function () {
+  // Runs inside our own pages: the member app, or the home page's chat panel
+  // (home page > chat.html > this). See test/chat-frame.mjs before changing it.
+  var LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+  function ours(origin) {
+    return origin === location.origin || origin === "https://readyplayer.network"
+      || (LOCAL.test(location.origin) && LOCAL.test(origin));
+  }
+  function insideOurPage() {
+    try {
+      if (window.parent === window) return false;
+      var up = location.ancestorOrigins;
+      if (up && up.length) {
+        for (var a = 0; a < up.length; a++) if (!ours(up[a])) return false;
+        return true;
+      }
+      // No such list in this browser: chat.html directly under the page that opened it.
+      for (var w = window; w !== w.top; w = w.parent) {
+        var o = "";
+        try { o = w.parent.location.origin; } catch (e) {}
+        if (o === location.origin) continue;
+        return w !== window && w.parent === w.top && /\/chat\.html$/.test(w.location.pathname)
+          && ours(new URL(w.document.referrer).origin);
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+  if (!insideOurPage()) return;
+  // This page runs in the app's origin, next to the session and the Beagle key,
+  // and its scripts are named in its address. So only the scripts config.js
+  // names may load, and only our relays: a link made by someone else must not
+  // run their code here. Change config.js and this list together.
+  var BEAGLE = "https://app.beagle.chat";
+  var OURS = [
+    BEAGLE + "/vendor/react.production.min.js",
+    BEAGLE + "/vendor/react-dom.production.min.js",
+    BEAGLE + "/vendor/qrcode.js",
+    BEAGLE + "/vendor/chat-components.js",
+    BEAGLE + "/beagle-web.js",
+    new URL("assets/vendor/peer-webrtc.js", location.href).href,
+    new URL("assets/vendor/beagle-ui.js", location.href).href
+  ];
+  var RELAYS = ["wss://bridge.beagle.chat/relay-ws", "wss://im.beagle.chat/relay-ws"];
+  function safe(value) {
+    if (!value) return "";
+    try {
+      var u = new URL(value, location.href);
+      return OURS.indexOf(u.origin + u.pathname) >= 0 ? u.href : "";
+    } catch (e) { return ""; }
+  }
+  try {
+    var ua = navigator.userAgent || "";
+    if (/AppleWebKit/.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS/.test(ua)) {
+      localStorage.setItem("beagle-web:backend", "ls");
+    }
+  } catch (e) {}
+  var q = new URLSearchParams(location.search);
+  globalThis.__BEAGLE_BRIDGE__ = (q.get("bridge") || "").split(",").filter(function (r) { return RELAYS.indexOf(r) >= 0; }).join(",");
+  try {
+    var mirror = "beagle-web:kv:identity";
+    if (!localStorage.getItem(mirror)) {
+      var raw = localStorage.getItem("beagle-connect:identity");
+      if (raw) {
+        var file = JSON.parse(raw);
+        if (file && file.format === "decent-peer-tox-keypair-v1" && typeof file.publicKey === "string" && typeof file.secretKey === "string") {
+          localStorage.setItem(mirror, JSON.stringify({ v: { format: file.format, publicKey: file.publicKey, secretKey: file.secretKey } }));
+        }
+      }
+    }
+  } catch (e) {}
+  var names = ["react", "reactDom", "qrcode", "peerWebrtc", "chatComponents", "beagleWeb"];
+  for (var i = 0; i < names.length; i++) {
+    var src = safe(q.get(names[i]) || "");
+    if (src) document.write("<script src=" + JSON.stringify(src) + "><\/script>");
+  }
+  var ui = safe(q.get("beagleUi") || "");
+  if (!ui) return;
+  document.write("<script type=module>import { mount, setUiHost } from " + JSON.stringify(ui) + ";\n"
+    + "setUiHost({ hostNeedsWelcome: true, hostPrefersRtcFile: true, hostHasKeyBackup: true, hostAssistant: false, hostEnsWrite: false,"
+    + " fileUrl: function (name) { return '/api/file-download?name=' + encodeURIComponent(name); },"
+    + " fileDownloadUrl: function (name) { return '/api/file-download?name=' + encodeURIComponent(name) + '&dl=1'; } });\n"
+    + "mount(document.getElementById('root'));\n"
+    + "var raw = ''; try { raw = sessionStorage.getItem('beagle-embed:profile') || ''; } catch (e) {}\n"
+    + "if (!raw) {} else { var profile; try { profile = JSON.parse(raw); } catch (e) { profile = null; }\n"
+    + "var want = profile && String(profile.name || '').trim();\n"
+    + "if (want && want !== 'visitor') { var n = 0; var tick = function () {\n"
+    + "fetch('/api/state').then(function (r) { return r.json(); }).then(function (j) {\n"
+    + "var me = j.me || {}; var held = String(me.name || '').trim();\n"
+    + "if (!(me.userId || me.hasIdentity)) throw new Error('wait');\n"
+    + "if (held === want) return;\n"
+    + "var punk = Number.isInteger(profile.punkId) ? profile.punkId : null;\n"
+    + "var avatar = typeof profile.avatarDataUrl === 'string' && profile.avatarDataUrl.indexOf('data:image/') === 0 ? profile.avatarDataUrl : null;\n"
+    + "return fetch('/api/set-profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: want, description: profile.description || '', punkId: punk, avatarDataUrl: avatar, onboarded: true }) });\n"
+    + "}).catch(function () { if (n++ < 20) setTimeout(tick, 300); }); }; tick(); } }\n"
+    + "<\/script>");
+})();
+</script>
+</body>
+</html>
